@@ -1,5 +1,4 @@
-
-import { criarCheckoutStripe, cancelarAssinaturaStripe } from "../pagamento/stripe.service.js"
+import { criarCheckoutStripe, cancelarAssinaturaStripe, recuperarCheckoutStripe, recuperarPixStripe } from "../pagamento/stripe.service.js"
 import { prisma } from "../../lib/prisma.js"
 
 const IDIOMAS_PERMITIDOS = ["pt", "es", "en", "it", "fr", "de"]
@@ -101,6 +100,8 @@ export async function criarAssinatura({ usuarioId, telefone, idioma, pagamento, 
     })
   })
 
+  let checkoutCriado = false
+
   try {
     const checkout = await criarCheckoutStripe({
       assinaturaId: assinatura.id,
@@ -110,13 +111,23 @@ export async function criarAssinatura({ usuarioId, telefone, idioma, pagamento, 
       pagamento: formaPagamento
     })
 
+    checkoutCriado = true
+
+    const assinaturaAtualizada = await prisma.assinatura.update({
+      where: { id: assinatura.id },
+      data: {
+        stripeCheckoutSessionId: checkout.sessionId || null,
+        stripePaymentIntentId: checkout.paymentIntentId || null
+      }
+    })
+
     return {
       sucesso: true,
       mensagem: formaPagamento === "pix"
         ? "Cobrança Pix criada. A assinatura será ativada após a confirmação do pagamento."
         : "Checkout criado. A assinatura será ativada após a confirmação do pagamento.",
       usuario: { id: usuario.id, nome: usuario.nome, email: usuario.email },
-      assinatura,
+      assinatura: assinaturaAtualizada,
       clientSecret: checkout.clientSecret || null,
       sessionId: checkout.sessionId || null,
       paymentIntentId: checkout.paymentIntentId || null,
@@ -133,10 +144,22 @@ export async function criarAssinatura({ usuarioId, telefone, idioma, pagamento, 
     }
   } catch (error) {
     console.error("Erro ao criar pagamento Stripe:", error)
-    await prisma.assinatura.deleteMany({
-      where: { id: assinatura.id, status: "PENDENTE" }
-    })
-    throw erro(error?.message || "Não foi possível iniciar o pagamento. Tente novamente.", "ERRO_STRIPE")
+
+    // Só remove a assinatura se o Stripe não chegou a retornar
+    // uma cobrança/sessão criada.
+    if (!checkoutCriado) {
+      await prisma.assinatura.deleteMany({
+        where: {
+          id: assinatura.id,
+          status: "PENDENTE"
+        }
+      })
+    }
+
+    throw erro(
+      error?.message || "Não foi possível iniciar o pagamento. Tente novamente.",
+      "ERRO_STRIPE"
+    )
   }
 }
 
@@ -197,5 +220,72 @@ export async function cancelarAssinatura(usuarioId, assinaturaId) {
     mensagem: "A renovação automática foi programada para ser cancelada ao fim do período atual.",
     assinaturaId: assinatura.id,
     cancelamentoNoFimDoPeriodo: subscription.cancel_at_period_end
+  }
+}
+
+export async function retomarPagamento(usuarioId, assinaturaId) {
+  if (!usuarioId) throw erro("Usuário não autenticado.", "USUARIO_NAO_AUTENTICADO")
+
+  const assinatura = await prisma.assinatura.findFirst({
+    where: {
+      id: assinaturaId,
+      usuarioId
+    },
+    include: {
+      usuario: {
+        select: { id: true, email: true, ativo: true }
+      },
+      time: {
+        select: { timeId: true, nomePopular: true, nome: true, escudo: true, slug: true }
+      }
+    }
+  })
+
+  if (!assinatura) throw erro("Assinatura não encontrada.", "ASSINATURA_NAO_ENCONTRADA")
+  if (assinatura.status !== "PENDENTE") throw erro("Essa assinatura não está aguardando pagamento.", "ASSINATURA_NAO_PENDENTE")
+  if (!assinatura.usuario?.ativo) throw erro("Usuário bloqueado.", "USUARIO_BLOQUEADO")
+  if (!assinatura.usuario.email) throw erro("E-mail do usuário não encontrado.", "EMAIL_INVALIDO")
+
+  const dados = {
+    assinaturaId: assinatura.id,
+    usuarioId: assinatura.usuarioId,
+    email: assinatura.usuario.email,
+    timeId: assinatura.timeId
+  }
+
+  let pagamento
+
+  if (assinatura.formaPagamento === "cartao") {
+    pagamento = await recuperarCheckoutStripe({
+      ...dados,
+      sessionId: assinatura.stripeCheckoutSessionId
+    })
+  } else if (assinatura.formaPagamento === "pix") {
+    pagamento = await recuperarPixStripe({
+      ...dados,
+      paymentIntentId: assinatura.stripePaymentIntentId
+    })
+  } else {
+    throw erro("Forma de pagamento inválida.", "PAGAMENTO_INVALIDO")
+  }
+
+  await prisma.assinatura.update({
+    where: { id: assinatura.id },
+    data: {
+      stripeCheckoutSessionId: pagamento.sessionId || assinatura.stripeCheckoutSessionId,
+      stripePaymentIntentId: pagamento.paymentIntentId || assinatura.stripePaymentIntentId
+    }
+  })
+
+  return {
+    sucesso: true,
+    assinatura: {
+      id: assinatura.id,
+      status: assinatura.status,
+      formaPagamento: assinatura.formaPagamento,
+      plano: assinatura.plano,
+      time: assinatura.time
+    },
+    ...pagamento
   }
 }

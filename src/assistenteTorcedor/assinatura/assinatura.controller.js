@@ -3,7 +3,8 @@ import { prisma } from "../../lib/prisma.js"
 import {
   criarAssinatura,
   listarAssinaturas,
-  cancelarAssinatura
+  cancelarAssinatura,
+  retomarPagamento
 } from "./assinatura.service.js"
 
 const stripe = new Stripe(process.env.STRIPE_KEY)
@@ -136,7 +137,6 @@ export async function cancelarAssinaturaController(req, res) {
         mensagem: "Assinatura não informada."
       })
     }
-
     const resultado =
       await cancelarAssinatura(
         usuarioId,
@@ -320,5 +320,37 @@ export async function consultarRetornoPagamentoController(req, res) {
   } catch (error) {
     console.error("Erro ao consultar retorno do pagamento:", error.message)
     return res.status(502).json({ sucesso: false, codigo: "ERRO_CONSULTA_PAGAMENTO", mensagem: "Não foi possível verificar o pagamento agora. Tente novamente." })
+  }
+}
+export async function retomarPagamentoController(req, res) {
+  try {
+    const usuarioId = req.usuario?.id || req.usuarioId
+    const { id } = req.params
+
+    if (!usuarioId) {
+      return res.status(401).json({
+        sucesso: false,
+        mensagem: "Usuário não autenticado."
+      })
+    }
+
+    const resultado = await retomarPagamento(usuarioId, id)
+    return res.status(200).json(resultado)
+  } catch (error) {
+    console.error("Erro ao retomar pagamento:", error)
+
+    const status = {
+      USUARIO_NAO_AUTENTICADO: 401,
+      ASSINATURA_NAO_ENCONTRADA: 404,
+      ASSINATURA_NAO_PENDENTE: 409,
+      USUARIO_BLOQUEADO: 403,
+      PAGAMENTO_INVALIDO: 400
+    }[error.codigo] || 502
+
+    return res.status(status).json({
+      sucesso: false,
+      codigo: error.codigo || "ERRO_RETOMAR_PAGAMENTO",
+      mensagem: error.message || "Não foi possível retomar o pagamento."
+    })
   }
 }

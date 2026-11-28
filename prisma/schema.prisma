@@ -38,6 +38,8 @@ model Assinatura {
   status               String    @default("PENDENTE")
   inicioEm             DateTime?
   fimEm                DateTime?
+  stripeCheckoutSessionId String? @unique
+  stripePaymentIntentId   String? @unique
   stripeSubscriptionId String?   @unique
   canceladaEm          DateTime?
   criadoEm              DateTime  @default(now())

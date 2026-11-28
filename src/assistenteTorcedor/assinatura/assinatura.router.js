@@ -3,7 +3,8 @@ import {
   criarAssinaturaController,
   listarAssinaturasController,
   cancelarAssinaturaController,
-  consultarRetornoPagamentoController
+  consultarRetornoPagamentoController,
+  retomarPagamentoController
 } from "./assinatura.controller.js"
 import { autenticarUsuario } from "../autenticacao/autenticacao.middleware.js"
 
@@ -13,5 +14,6 @@ router.get("/pagamento/retorno", autenticarUsuario, consultarRetornoPagamentoCon
 router.post("/", autenticarUsuario, criarAssinaturaController)
 router.get("/", autenticarUsuario, listarAssinaturasController)
 router.post("/:id/cancelar", autenticarUsuario, cancelarAssinaturaController)
+router.post("/:id/retomar", autenticarUsuario, retomarPagamentoController)
 
 export default router
