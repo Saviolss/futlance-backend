@@ -238,8 +238,7 @@ async function enviarLembrete(tarefa) {
     campeonato: textoObrigatorio(dados.campeonato, "Campeonato"),
     mandante: textoObrigatorio(dados.mandante, "Time mandante"),
     visitante: textoObrigatorio(dados.visitante, "Time visitante"),
-    horario: textoObrigatorio(dados.horario, "Horário"),
-    estadio: typeof dados.estadio === "string" ? dados.estadio : ""
+    horario: textoObrigatorio(dados.horario, "Horário")
   })
 }
 

@@ -112,6 +112,8 @@ model Agenda {
   visitante_nome   String
   visitante_escudo String?
 
+  estadio_nome     String?
+
   data             String
   hora             String
   status           String

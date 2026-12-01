@@ -18,6 +18,39 @@ import { enviarNoticiasAssinantes } from "../assistenteTorcedor/notificacao/noti
 import { enviarLembretesJogos } from "../assistenteTorcedor/notificacao/lembrete.notificacao.service.js"
 import { removerPartidasFinalizadasAntigas } from "../servicos/partidaFinalizada.servico.js"
 
+const TIMEZONE_NOTICIAS = "America/Sao_Paulo"
+let enviandoNoticias = false
+
+function dentroDaJanelaDeEnvioNoticias(data = new Date()) {
+  const partes = new Intl.DateTimeFormat("en-GB", {
+    timeZone: TIMEZONE_NOTICIAS,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23"
+  }).formatToParts(data)
+  const valores = Object.fromEntries(partes.map(parte => [parte.type, parte.value]))
+  const minutosDoDia = Number(valores.hour) * 60 + Number(valores.minute)
+
+  return minutosDoDia >= 6 * 60 + 15 && minutosDoDia <= 7 * 60
+}
+
+async function executarDistribuicaoNoticias() {
+  if (!dentroDaJanelaDeEnvioNoticias() || enviandoNoticias) return
+
+  enviandoNoticias = true
+  try {
+    console.log("📲 Enfileirando notícias para os assinantes...")
+    const resultado = await enviarNoticiasAssinantes()
+    console.log(
+      `✅ Notícias enfileiradas: ${resultado.enfileiradas}, ignoradas: ${resultado.ignoradas}, erros: ${resultado.erros}`
+    )
+  } catch (erro) {
+    console.error("❌ Erro ao enfileirar notícias:", erro.message)
+  } finally {
+    enviandoNoticias = false
+  }
+}
+
 export function iniciarJobs() {
   cron.schedule("*/45 * * * *", async () => {
     try {
@@ -71,18 +104,14 @@ export function iniciarJobs() {
     }
   }, { timezone: "America/Sao_Paulo" })
 
-  // Distribuição diária de notícias aos assinantes
-  cron.schedule("15 6 * * *", async () => {
-    try {
-      console.log("📲 Enfileirando notícias para os assinantes...")
-      const resultado = await enviarNoticiasAssinantes()
-      console.log(
-        `✅ Notícias enfileiradas: ${resultado.enfileiradas}, ignoradas: ${resultado.ignoradas}, erros: ${resultado.erros}`
-      )
-    } catch (erro) {
-      console.error("❌ Erro ao enfileirar notícias:", erro.message)
-    }
-  }, { timezone: "America/Sao_Paulo" })
+  // Tenta recuperar o envio diário até 7h se o processo estiver indisponível às 6h15.
+  cron.schedule("15-59/5 6 * * *", executarDistribuicaoNoticias, {
+    timezone: TIMEZONE_NOTICIAS
+  })
+  cron.schedule("0 7 * * *", executarDistribuicaoNoticias, {
+    timezone: TIMEZONE_NOTICIAS
+  })
+  void executarDistribuicaoNoticias()
 
   cron.schedule("* * * * *", async () => {
     try {

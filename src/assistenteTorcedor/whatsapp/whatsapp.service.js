@@ -61,25 +61,17 @@ export async function enviarLembreteJogo({
   campeonato,
   mandante,
   visitante,
-  horario,
-  estadio
+  horario
 }) {
   validarNumero(numero)
   validarTexto(campeonato, "Campeonato")
   validarTexto(mandante, "Time mandante")
   validarTexto(visitante, "Time visitante")
   validarTexto(horario, "Horário")
-  validarTexto(estadio, "Estádio", true)
 
   return enviarTemplateLembrete(
     numero,
-    parametrosTexto([
-      campeonato,
-      mandante,
-      visitante,
-      horario,
-      estadio?.trim() || "Não informado"
-    ])
+    parametrosTexto([campeonato, mandante, visitante, horario])
   )
 }
 

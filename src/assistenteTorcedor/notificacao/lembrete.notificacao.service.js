@@ -1,6 +1,7 @@
 import { enfileirarNotificacao } from "./fila.notificacao.service.js"
 import { TIPOS } from "./notificacao.service.js"
 import { prisma } from "../../lib/prisma.js"
+
 function normalizarNome(nome) {
   return String(nome || "")
     .normalize("NFD")
@@ -74,7 +75,6 @@ export async function enviarLembretesJogos() {
       const jogoAoVivo = await prisma.partidaAoVivo.findFirst({
         where: { partida_id: partida.partida_id },
         select: {
-          estadio_nome: true,
           status: true
         }
       })
@@ -98,8 +98,7 @@ export async function enviarLembretesJogos() {
               campeonato: String(partida.campeonato || ""),
               mandante: String(partida.mandante_nome || ""),
               visitante: String(partida.visitante_nome || ""),
-              horario: String(partida.hora || ""),
-              estadio: String(jogoAoVivo?.estadio_nome || "")
+              horario: String(partida.hora || "")
             }
           })
 

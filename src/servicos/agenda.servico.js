@@ -40,6 +40,9 @@ function normalizarPartida(partida, campeonato) {
         partida.time_visitante.escudo
     },
 
+    estadio_nome:
+      partida.estadio?.nome_popular || null,
+
     data:
       partida.data_realizacao,
 
@@ -247,6 +250,8 @@ export async function atualizarAgendaCampeonato(
             visitante_nome: partida.visitante.nome,
             visitante_escudo: partida.visitante.escudo,
 
+            estadio_nome: partida.estadio_nome ?? undefined,
+
             data: partida.data,
             hora: partida.hora,
             status: partida.status,
@@ -267,6 +272,8 @@ export async function atualizarAgendaCampeonato(
 
             visitante_nome: partida.visitante.nome,
             visitante_escudo: partida.visitante.escudo,
+
+            estadio_nome: partida.estadio_nome,
 
             data: partida.data,
             hora: partida.hora,
@@ -349,6 +356,8 @@ async function buscarAgendaBanco(idCampeonato) {
         nome: partida.visitante_nome,
         escudo: partida.visitante_escudo
       },
+
+      estadio_nome: partida.estadio_nome,
 
       data: partida.data,
 
