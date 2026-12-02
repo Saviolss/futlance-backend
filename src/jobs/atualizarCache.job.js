@@ -5,11 +5,12 @@ import {
   buscarAgendaChampions,
   buscarAgendaCopaBrasil
 } from "../servicos/agenda.servico.js"
+import { CAMPEONATOS } from "../constantes/campeonatos.js"
 import { executarJobNoticiasTimes } from "../assistenteTorcedor/noticia/noticiaTime.job.js"
 import { enviarNoticiasAssinantes } from "../assistenteTorcedor/notificacao/noticia.notificacao.service.js"
 import { enviarLembretesJogos } from "../assistenteTorcedor/notificacao/lembrete.notificacao.service.js"
 import { removerPartidasFinalizadasAntigas } from "../servicos/partidaFinalizada.servico.js"
-
+import { atualizarTabelaCampeonato } from "../servicos/tabela.servico.js"
 const TIMEZONE_NOTICIAS = "America/Sao_Paulo"
 let enviandoNoticias = false
 
@@ -44,6 +45,18 @@ async function executarDistribuicaoNoticias() {
 }
 
 export function iniciarJobs() {
+  cron.schedule("0 */12 * * *", async () => {
+    try {
+      console.log("🔄 Atualizando tabelas...")
+      await Promise.all([
+        atualizarTabelaCampeonato(CAMPEONATOS.BRASILEIRAO),
+        atualizarTabelaCampeonato(CAMPEONATOS.CHAMPIONS)
+      ])
+      console.log("✅ Tabelas atualizadas")
+    } catch (erro) {
+      console.error("❌ Erro ao atualizar tabelas:", erro.message)
+    }
+  })
   cron.schedule("0 */12 * * *", async () => {
     try {
       console.log("📅 Atualizando agendas...")
