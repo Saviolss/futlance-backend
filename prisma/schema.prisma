@@ -217,6 +217,8 @@ model Tabela {
 
   aproveitamento  Float?
 
+  faixa_classificacao  String?
+
   grupo           String?
 
   fase            String?

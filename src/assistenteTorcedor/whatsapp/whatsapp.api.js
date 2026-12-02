@@ -1,8 +1,6 @@
 import axios from "axios"
 
 const WHATSAPP_API_URL = "https://graph.facebook.com/v25.0"
-const WHATSAPP_TOKEN = process.env.WHATSAPP_ACCESS_TOKEN
-const WHATSAPP_PHONE_NUMBER_ID = process.env.WHATSAPP_PHONE_NUMBER_ID
 
 export const TEMPLATES = {
   RESULTADO: "resultado",
@@ -12,13 +10,18 @@ export const TEMPLATES = {
 }
 
 
-function validarConfiguracao() {
-  if (!WHATSAPP_TOKEN) {
+function obterConfiguracao() {
+  const token = process.env.WHATSAPP_ACCESS_TOKEN
+  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID
+
+  if (!token) {
     throw new Error("WHATSAPP_ACCESS_TOKEN não configurado.")
   }
-  if (!WHATSAPP_PHONE_NUMBER_ID) {
+  if (!phoneNumberId) {
     throw new Error("WHATSAPP_PHONE_NUMBER_ID não configurado.")
   }
+
+  return { token, phoneNumberId }
 }
 
 function normalizarNumero(numero) {
@@ -31,14 +34,14 @@ function normalizarNumero(numero) {
 }
 
 async function enviarWhatsApp(dados) {
-  validarConfiguracao()
+  const { token, phoneNumberId } = obterConfiguracao()
   try {
     const resposta = await axios.post(
-      `${WHATSAPP_API_URL}/${WHATSAPP_PHONE_NUMBER_ID}/messages`,
+      `${WHATSAPP_API_URL}/${phoneNumberId}/messages`,
       dados,
       {
         headers: {
-          Authorization: `Bearer ${WHATSAPP_TOKEN}`,
+          Authorization: `Bearer ${token}`,
           "Content-Type": "application/json"
         },
         timeout: 15000
@@ -52,7 +55,9 @@ async function enviarWhatsApp(dados) {
       erro.message ||
       "Erro ao enviar mensagem pelo WhatsApp."
     console.error("Erro na API do WhatsApp:", detalhes || mensagem)
-    throw new Error(`Erro WhatsApp: ${mensagem}`)
+    const erroWhatsApp = new Error(`Erro WhatsApp: ${mensagem}`)
+    erroWhatsApp.status = erro.response?.status
+    throw erroWhatsApp
   }
 }
 

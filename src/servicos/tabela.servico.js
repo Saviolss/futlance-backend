@@ -104,7 +104,9 @@ async function buscarTabelaCampeonato(idCampeonato) {
 
           saldo_gols: time.saldo_gols,
 
-          aproveitamento: time.aproveitamento
+          aproveitamento: time.aproveitamento,
+
+          faixa_classificacao: time.faixa_classificacao
 
         })
 
@@ -168,7 +170,9 @@ async function buscarTabelaCampeonato(idCampeonato) {
 
         saldo_gols: time.saldo_gols,
 
-        aproveitamento: time.aproveitamento
+        aproveitamento: time.aproveitamento,
+
+        faixa_classificacao: time.faixa_classificacao
 
       }))
 
@@ -262,6 +266,8 @@ export async function atualizarTabelaCampeonato(idCampeonato) {
 
             aproveitamento: time.aproveitamento,
 
+            faixa_classificacao: time.faixa_classificacao,
+
             grupo: null,
 
             fase: "tabela"
@@ -297,6 +303,8 @@ export async function atualizarTabelaCampeonato(idCampeonato) {
             saldo_gols: time.saldo_gols,
 
             aproveitamento: time.aproveitamento,
+
+            faixa_classificacao: time.faixa_classificacao,
 
             grupo: null,
 
@@ -382,6 +390,8 @@ export async function atualizarTabelaCampeonato(idCampeonato) {
 
               aproveitamento: time.aproveitamento,
 
+              faixa_classificacao: time.faixa_classificacao,
+
               grupo: grupo.grupo,
 
               fase: "grupos"
@@ -417,6 +427,8 @@ export async function atualizarTabelaCampeonato(idCampeonato) {
               saldo_gols: time.saldo_gols,
 
               aproveitamento: time.aproveitamento,
+
+              faixa_classificacao: time.faixa_classificacao,
 
               grupo: grupo.grupo,
 
@@ -564,7 +576,12 @@ function normalizarTime(time) {
     gols_contra: time.gols_contra,
     saldo_gols: time.saldo_gols,
 
-    aproveitamento: time.aproveitamento
+    aproveitamento: time.aproveitamento,
+
+    faixa_classificacao:
+      typeof time.faixa_classificacao === "string"
+        ? time.faixa_classificacao
+        : null
   }
 }
 

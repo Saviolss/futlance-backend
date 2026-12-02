@@ -15,6 +15,15 @@ function statusEhFinalizado(status) {
 
 }
 
+function statusEhPartidaIniciada(status) {
+  return [
+    "andamento",
+    "intervalo",
+    "disputa_penalti",
+    "disputa_penaltis"
+  ].includes(String(status || "").trim().toLowerCase())
+}
+
 
 /* ======================================================
    DETECTAR EVENTOS DA PARTIDA
@@ -38,6 +47,8 @@ export function detectarEventosPartida(
 
     return {
 
+      inicioPartida: statusEhPartidaIniciada(atualApi?.status),
+
       gol: false,
 
       golMandante: false,
@@ -59,6 +70,10 @@ export function detectarEventosPartida(
     String(anterior.status || "")
       .trim()
       .toLowerCase()
+
+  const inicioPartida =
+    !statusEhPartidaIniciada(statusAnterior) &&
+    statusEhPartidaIniciada(atual.status)
 
 
   /* ====================================================
@@ -119,6 +134,8 @@ export function detectarEventosPartida(
   ==================================================== */
 
   return {
+
+    inicioPartida,
 
     gol,
 

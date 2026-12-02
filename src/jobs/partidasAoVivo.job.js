@@ -2,6 +2,7 @@
 import { emitirEvento } from "../websocket/websocket.js"
 import { CAMPEONATOS } from "../constantes/campeonatos.js"
 import { buscarPartidaApi } from "../servicos/apiFutebol.servico.js"
+import { atualizarArtilhariaCampeonato } from "../servicos/artilheiro.servico.js"
 import { enviarResultadoPartida } from "../assistenteTorcedor/notificacao/resultado.notificacao.service.js"
 import { atualizarTabelaCampeonato } from "../servicos/tabela.servico.js"
 import {
@@ -75,7 +76,7 @@ export async function verificarPartidasAoVivo() {
 
         await atualizarPartidaAoVivo(atual)
 
-        const { gol, golMandante, golVisitante, fimDeJogo } =
+        const { inicioPartida, gol, golMandante, golVisitante, fimDeJogo } =
           detectarEventosPartida(atual, anterior)
 
         const statusAtualApi = String(atual?.status || "").trim().toLowerCase()
@@ -111,6 +112,10 @@ export async function verificarPartidasAoVivo() {
           })
         }
 
+        if (inicioPartida) {
+          console.log(`▶️ Partida ${partidaId} iniciada; atualizando tabela.`)
+        }
+
         if (finalizadoAgora) {
           const partidaSalva = await salvarPartidaFinalizada(atual)
 
@@ -130,7 +135,11 @@ export async function verificarPartidasAoVivo() {
           deleteCache(chave)
         }
 
-        if (gol || finalizadoAgora) {
+        if (gol) {
+          await atualizarArtilhariaCampeonato(idCampeonato)
+        }
+
+        if (inicioPartida || gol || finalizadoAgora) {
           await atualizarTabelaCampeonato(idCampeonato)
           deleteCache(`ao-vivo:${idCampeonato}`)
           deleteCache("ao-vivo:todas")

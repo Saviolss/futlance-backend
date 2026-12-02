@@ -1,6 +1,9 @@
 
 import cron from "node-cron"
-import { processarFilaNotificacoes } from "../assistenteTorcedor/notificacao/fila.notificacao.worker.js"
+import {
+  processarFilaNotificacoes,
+  recuperarFalhasNoticias
+} from "../assistenteTorcedor/notificacao/fila.notificacao.worker.js"
 
 let executando = false
 
@@ -19,5 +22,17 @@ async function executarFila() {
 
 export function iniciarJobFilaNotificacoes() {
   cron.schedule("* * * * *", executarFila)
+  void recuperarFalhasNoticias()
+    .then(async quantidade => {
+      if (quantidade) {
+        console.warn(
+          `♻️ ${quantidade} notícia(s) com falha recuperada(s) para a fila.`
+        )
+      }
+      await executarFila()
+    })
+    .catch(erro => {
+      console.error("❌ Erro ao recuperar notícias com falha:", erro.message)
+    })
   console.log("✅ Job da fila de notificações iniciado.")
 }

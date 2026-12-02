@@ -136,6 +136,25 @@ async function marcarFalhaDefinitiva(tarefa, mensagem) {
 
 async function reagendarTarefa(tarefa, mensagem) {
   if (tarefa.tentativas >= tarefa.maxTentativas) {
+    if (tarefa.tipo === TIPOS.NOTICIA_TIME) {
+      await prisma.filaNotificacao.updateMany({
+        where: { id: tarefa.id, status: STATUS.PROCESSANDO },
+        data: {
+          status: STATUS.PENDENTE,
+          tentativas: 0,
+          tentarNovamenteEm: new Date(
+            Date.now() + INTERVALO_MAXIMO_MINUTOS * 60 * 1000
+          ),
+          processandoEm: null,
+          ultimoErro: String(mensagem).slice(0, 4000)
+        }
+      })
+      console.error(
+        `⚠️ Fila ${tarefa.id}: notícia será tentada novamente após atingir o limite.`
+      )
+      return "REAGENDADA"
+    }
+
     await marcarFalhaDefinitiva(tarefa, mensagem)
     console.error(`❌ Fila ${tarefa.id}: limite de tentativas atingido.`)
     return "FALHA"
@@ -152,6 +171,25 @@ async function reagendarTarefa(tarefa, mensagem) {
   })
 
   return "REAGENDADA"
+}
+
+export async function recuperarFalhasNoticias() {
+  const resultado = await prisma.filaNotificacao.updateMany({
+    where: {
+      status: STATUS.FALHA,
+      tipo: TIPOS.NOTICIA_TIME
+    },
+    data: {
+      status: STATUS.PENDENTE,
+      tentativas: 0,
+      tentarNovamenteEm: new Date(),
+      processandoEm: null,
+      enviadaEm: null,
+      ultimoErro: null
+    }
+  })
+
+  return resultado.count
 }
 
 async function registrarSucesso(tarefa) {
@@ -313,7 +351,13 @@ async function processarTarefa(tarefa) {
   } catch (erro) {
     const mensagem = erro?.message || "Erro desconhecido no envio."
 
-    if (erro instanceof ErroPermanente) {
+    const erroHttpPermanente =
+      Number.isInteger(erro?.status) &&
+      erro.status >= 400 &&
+      erro.status < 500 &&
+      erro.status !== 429
+
+    if (erro instanceof ErroPermanente || erroHttpPermanente) {
       await marcarFalhaDefinitiva(tarefa, mensagem)
       console.error(`❌ Fila ${tarefa.id}: falha definitiva.`, mensagem)
       return "FALHA"
