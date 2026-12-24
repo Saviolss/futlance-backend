@@ -62,11 +62,16 @@ export async function criarAssinatura({ usuarioId, telefone, idioma, pagamento, 
 
   const existente = await prisma.assinatura.findFirst({
     where: { usuarioId, status: { in: ["ATIVA", "PENDENTE"] } },
-    select: { id: true, status: true }
+    select: {
+      id: true,
+      status: true,
+      stripeCheckoutSessionId: true,
+      stripePaymentIntentId: true,
+      stripeSubscriptionId: true
+    }
   })
 
   if (existente?.status === "ATIVA") throw erro("Você já possui uma assinatura ativa.", "ASSINATURA_ATIVA")
-  if (existente?.status === "PENDENTE") throw erro("Você já possui uma assinatura aguardando pagamento. Retome o pagamento existente ou encerre essa tentativa antes de criar outra.", "ASSINATURA_PENDENTE")
 
   const plano = obterPlano(formaPagamento)
 
@@ -75,6 +80,37 @@ export async function criarAssinatura({ usuarioId, telefone, idioma, pagamento, 
       where: { id: usuarioId },
       data: { whatsapp, idioma: idiomaNormalizado, timeId: timeBanco.timeId }
     })
+
+    if (existente?.status === "PENDENTE") {
+      return tx.assinatura.update({
+        where: { id: existente.id },
+        data: {
+          timeId: timeBanco.timeId,
+          whatsapp,
+          idioma: idiomaNormalizado,
+          formaPagamento,
+          plano,
+          status: "PENDENTE",
+          inicioEm: null,
+          fimEm: null,
+          canceladaEm: null,
+          stripeCheckoutSessionId: null,
+          stripePaymentIntentId: null,
+          stripeSubscriptionId: null
+        },
+        select: {
+          id: true,
+          usuarioId: true,
+          timeId: true,
+          whatsapp: true,
+          idioma: true,
+          formaPagamento: true,
+          plano: true,
+          status: true,
+          criadoEm: true
+        }
+      })
+    }
 
     return tx.assinatura.create({
       data: {
@@ -147,7 +183,7 @@ export async function criarAssinatura({ usuarioId, telefone, idioma, pagamento, 
 
     // Só remove a assinatura se o Stripe não chegou a retornar
     // uma cobrança/sessão criada.
-    if (!checkoutCriado) {
+    if (!checkoutCriado && existente?.status !== "PENDENTE") {
       await prisma.assinatura.deleteMany({
         where: {
           id: assinatura.id,

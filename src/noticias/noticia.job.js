@@ -30,14 +30,14 @@ export function iniciarJobNoticias() {
     }
 
     /* ==========================================
-       48 req/dia
+       24 req/dia
     ========================================== */
 
     setTimeout(
 
       atualizar,
 
-      30 * 60 * 1000
+      24 * 60 * 60 * 1000
 
     )
 

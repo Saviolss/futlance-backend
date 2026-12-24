@@ -24,7 +24,7 @@ function dentroDaJanelaDeEnvioNoticias(data = new Date()) {
   const valores = Object.fromEntries(partes.map(parte => [parte.type, parte.value]))
   const minutosDoDia = Number(valores.hour) * 60 + Number(valores.minute)
 
-  return minutosDoDia >= 6 * 60 + 15 && minutosDoDia <= 7 * 60
+  return minutosDoDia >= 7 * 60 + 15 && minutosDoDia <= 8 * 60 + 15
 }
 
 async function executarDistribuicaoNoticias() {

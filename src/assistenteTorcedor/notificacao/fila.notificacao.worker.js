@@ -292,7 +292,9 @@ async function enviarNoticia(tarefa) {
     nomeTime: textoObrigatorio(dados.nomeTime, "Nome do time"),
     titulo: textoObrigatorio(dados.titulo, "Título da notícia"),
     descricao: typeof dados.descricao === "string" ? dados.descricao : "",
-    imagem: textoObrigatorio(dados.imagem, "Imagem da notícia"),
+    imagem: dados.imagem == null
+      ? null
+      : textoObrigatorio(dados.imagem, "Imagem da notícia"),
     url: textoObrigatorio(dados.url, "Link da notícia")
   })
 }

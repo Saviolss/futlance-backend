@@ -64,7 +64,7 @@ export async function enviarNoticiasAssinatura(assinatura) {
       !noticia?.id ||
       !noticia.titulo?.trim() ||
       !validarUrl(noticia.url) ||
-      !validarUrl(noticia.imagem)
+      (noticia.imagem && !validarUrl(noticia.imagem))
     ) {
       ignoradas++
       continue
@@ -82,7 +82,7 @@ export async function enviarNoticiasAssinatura(assinatura) {
           nomeTime: time.nomePopular,
           titulo: String(noticia.titulo),
           descricao: String(noticia.descricao || ""),
-          imagem: String(noticia.imagem),
+          imagem: noticia.imagem == null ? null : String(noticia.imagem),
           url: String(noticia.url)
         }
       })

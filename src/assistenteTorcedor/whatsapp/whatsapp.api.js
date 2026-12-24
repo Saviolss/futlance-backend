@@ -5,6 +5,7 @@ const WHATSAPP_API_URL = "https://graph.facebook.com/v25.0"
 export const TEMPLATES = {
   RESULTADO: "resultado",
   NOTICIA: "noticia",
+  NOTICIA_SIMPLES: "noticiasimples",
   LEMBRETE: "lembrete",
   DISPONIBILIDADE: "disponibilidade"
 }
@@ -155,6 +156,14 @@ export async function enviarTemplateNoticia(numero, imagem, componentes) {
     numero,
     nomeTemplate: TEMPLATES.NOTICIA,
     componentes: componentesComImagem
+  })
+}
+
+export async function enviarTemplateNoticiaSimples(numero, componentes) {
+  return enviarTemplateWhatsApp({
+    numero,
+    nomeTemplate: TEMPLATES.NOTICIA_SIMPLES,
+    componentes
   })
 }
 

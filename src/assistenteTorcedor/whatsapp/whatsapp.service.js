@@ -1,6 +1,7 @@
 import {
   enviarMensagemTexto,
   enviarTemplateNoticia,
+  enviarTemplateNoticiaSimples,
   enviarTemplateLembrete,
   enviarTemplateResultado,
   enviarTemplateDisponibilidade
@@ -44,15 +45,22 @@ export async function enviarNoticiaWhatsApp({
   nomeTime
 }) {
   validarNumero(numero)
-  validarTexto(nomeTime, "Nome do time ou país")
   validarTexto(titulo, "Título da notícia")
   validarTexto(url, "Link da notícia")
-  validarTexto(imagem, "Imagem da notícia")
 
-  return enviarTemplateNoticia(
+  if (imagem != null) {
+    validarTexto(nomeTime, "Nome do time ou país")
+    validarTexto(imagem, "Imagem da notícia")
+    return enviarTemplateNoticia(
+      numero,
+      imagem,
+      parametrosTexto([nomeTime, titulo, url])
+    )
+  }
+
+  return enviarTemplateNoticiaSimples(
     numero,
-    imagem,
-    parametrosTexto([nomeTime, titulo, url])
+    parametrosTexto([titulo, url])
   )
 }
 

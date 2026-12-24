@@ -13,6 +13,8 @@ const parser = new Parser({
 })
 
 const USER_AGENT = "FutlanceNoticias/1.0 (https://futlance.com)"
+const MAX_TENTATIVAS_POR_FONTE = 10
+const INTERVALO_TENTATIVAS_MS = 1000
 
 function limparTexto(html = "") {
   return cheerio.load(html).text().trim()
@@ -90,7 +92,7 @@ async function buscarFeed(fonte) {
 
     const resultado = await parser.parseString(data)
 
-    const noticias = (resultado.items || []).slice(0, 50).map(item => {
+    const noticias = (resultado.items || []).slice(0, 100).map(item => {
       const url = item.link || item.guid
 
       return {
@@ -115,6 +117,19 @@ async function buscarFeed(fonte) {
   }
 }
 
+function embaralharFontes(fontes) {
+  const fontesEmbaralhadas = [...fontes]
+
+  for (let indice = fontesEmbaralhadas.length - 1; indice > 0; indice--) {
+    const indiceSorteado = Math.floor(Math.random() * (indice + 1))
+    const fonteAtual = fontesEmbaralhadas[indice]
+    fontesEmbaralhadas[indice] = fontesEmbaralhadas[indiceSorteado]
+    fontesEmbaralhadas[indiceSorteado] = fonteAtual
+  }
+
+  return fontesEmbaralhadas
+}
+
 function converterData(data) {
   if (!data) return null
   const resultado = new Date(data)
@@ -122,12 +137,7 @@ function converterData(data) {
 }
 
 async function salvarNoticia(time, noticia) {
-  let imagem = noticia.imagem || await obterImagemPagina(noticia.url)
-
-  if (!imagem) {
-    console.log(`⚠️ Notícia sem imagem ignorada: ${noticia.titulo}`)
-    return null
-  }
+  const imagem = noticia.imagem || await obterImagemPagina(noticia.url)
 
   const dados = {
     titulo: noticia.titulo,
@@ -168,39 +178,51 @@ export async function coletarNoticiasTimes(times) {
   let totalSalvas = 0
   const urlsProcessadas = new Set()
 
-  // Busca sequencial: se uma fonte não tiver notícia para o time,
-  // tenta a próxima fonte ativa.
+  // Sorteia a ordem das fontes para cada time e tenta cada uma até dez vezes.
   for (const time of times) {
     let noticiaEncontrada = false
+    const fontesOrdenadas = embaralharFontes(fontesAtivas)
 
-    for (const fonte of fontesAtivas) {
-      const noticias = await buscarFeed(fonte)
+    for (const fonte of fontesOrdenadas) {
+      for (
+        let tentativa = 1;
+        tentativa <= MAX_TENTATIVAS_POR_FONTE && !noticiaEncontrada;
+        tentativa++
+      ) {
+        const noticias = await buscarFeed(fonte)
 
-      const noticiasDoTime = noticias.filter(noticia =>
-        noticiaPertenceAoTime(noticia, time)
-      )
+        const noticiasDoTime = noticias.filter(noticia =>
+          noticiaPertenceAoTime(noticia, time)
+        )
 
-      for (const noticia of noticiasDoTime) {
-        if (urlsProcessadas.has(noticia.url)) continue
-        urlsProcessadas.add(noticia.url)
+        for (const noticia of noticiasDoTime) {
+          if (urlsProcessadas.has(noticia.url)) continue
+          urlsProcessadas.add(noticia.url)
 
-        try {
-          const salva = await salvarNoticia(time, noticia)
-          if (!salva) continue
+          try {
+            const salva = await salvarNoticia(time, noticia)
+            if (!salva) continue
 
-          totalSalvas++
-          noticiaEncontrada = true
+            totalSalvas++
+            noticiaEncontrada = true
 
-          console.log(
-            `📰 ${time.nomePopular} | Fonte: ${noticia.fonte} | ${noticia.titulo}`
-          )
+            console.log(
+              `📰 ${time.nomePopular} | Fonte: ${noticia.fonte} | ${noticia.titulo}`
+            )
 
-          // Salva as notícias encontradas nesta fonte e depois
-          // segue para o próximo time.
-        } catch (erro) {
-          console.error(
-            `❌ Erro ao salvar notícia de ${time.nomePopular}:`,
-            erro.message
+            // Salva as notícias encontradas nesta fonte e depois
+            // segue para o próximo time.
+          } catch (erro) {
+            console.error(
+              `❌ Erro ao salvar notícia de ${time.nomePopular}:`,
+              erro.message
+            )
+          }
+        }
+
+        if (!noticiaEncontrada && tentativa < MAX_TENTATIVAS_POR_FONTE) {
+          await new Promise(resolve =>
+            setTimeout(resolve, INTERVALO_TENTATIVAS_MS)
           )
         }
       }
@@ -213,7 +235,8 @@ export async function coletarNoticiasTimes(times) {
       }
 
       console.log(
-        `↪️ ${time.nomePopular}: nenhuma notícia válida em ${fonte.nome}; tentando próxima fonte.`
+        `↪️ ${time.nomePopular}: nenhuma notícia válida em ${fonte.nome}` +
+        ` após ${MAX_TENTATIVAS_POR_FONTE} tentativas; tentando próxima fonte.`
       )
     }
 
