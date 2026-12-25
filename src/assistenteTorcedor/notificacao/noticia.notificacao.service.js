@@ -52,23 +52,24 @@ export async function enviarNoticiasAssinatura(assinatura) {
     assinatura.timeId,
     LIMITE_BUSCA_NOTICIAS
   )
+  const noticiasValidas = noticias
+    .filter(noticia =>
+      noticia?.id &&
+      noticia.titulo?.trim() &&
+      validarUrl(noticia.url)
+    )
+    .map(noticia => ({
+      ...noticia,
+      imagem: validarUrl(noticia.imagem) ? noticia.imagem : null
+    }))
+    .sort((a, b) => Number(Boolean(b.imagem)) - Number(Boolean(a.imagem)))
 
   let enfileiradas = 0
-  let ignoradas = 0
+  let ignoradas = noticias.length - noticiasValidas.length
   let erros = 0
 
-  for (const noticia of noticias) {
+  for (const noticia of noticiasValidas) {
     if (enfileiradas >= 1) break
-
-    if (
-      !noticia?.id ||
-      !noticia.titulo?.trim() ||
-      !validarUrl(noticia.url) ||
-      (noticia.imagem && !validarUrl(noticia.imagem))
-    ) {
-      ignoradas++
-      continue
-    }
 
     try {
       const aindaPodeEnviar = await podeEnviarNoticia(assinatura.id)
@@ -82,7 +83,7 @@ export async function enviarNoticiasAssinatura(assinatura) {
           nomeTime: time.nomePopular,
           titulo: String(noticia.titulo),
           descricao: String(noticia.descricao || ""),
-          imagem: noticia.imagem == null ? null : String(noticia.imagem),
+          imagem: noticia.imagem,
           url: String(noticia.url)
         }
       })

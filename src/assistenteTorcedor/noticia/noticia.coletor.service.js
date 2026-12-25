@@ -113,7 +113,7 @@ async function buscarFeed(fonte) {
     return noticias
   } catch (erro) {
     console.error(`❌ Erro ao consultar ${fonte.nome}:`, erro.message)
-    return []
+    return null
   }
 }
 
@@ -176,68 +176,76 @@ export async function coletarNoticiasTimes(times) {
   }
 
   let totalSalvas = 0
-  const urlsProcessadas = new Set()
 
-  // Sorteia a ordem das fontes para cada time e tenta cada uma até dez vezes.
+  // Sorteia a ordem das fontes para cada time e consulta todas antes de concluir.
   for (const time of times) {
     let noticiaEncontrada = false
+    const urlsProcessadas = new Set()
     const fontesOrdenadas = embaralharFontes(fontesAtivas)
 
     for (const fonte of fontesOrdenadas) {
+      let noticiaEncontradaNaFonte = false
+      let noticias = await buscarFeed(fonte)
+
       for (
         let tentativa = 1;
-        tentativa <= MAX_TENTATIVAS_POR_FONTE && !noticiaEncontrada;
+        noticias === null && tentativa < MAX_TENTATIVAS_POR_FONTE;
         tentativa++
       ) {
-        const noticias = await buscarFeed(fonte)
-
-        const noticiasDoTime = noticias.filter(noticia =>
-          noticiaPertenceAoTime(noticia, time)
+        await new Promise(resolve =>
+          setTimeout(resolve, INTERVALO_TENTATIVAS_MS)
         )
+        noticias = await buscarFeed(fonte)
+      }
 
-        for (const noticia of noticiasDoTime) {
-          if (urlsProcessadas.has(noticia.url)) continue
-          urlsProcessadas.add(noticia.url)
+      if (noticias === null) {
+        console.warn(
+          `⚠️ ${time.nomePopular}: não foi possível consultar ${fonte.nome} ` +
+          `após ${MAX_TENTATIVAS_POR_FONTE} tentativas.`
+        )
+        continue
+      }
 
-          try {
-            const salva = await salvarNoticia(time, noticia)
-            if (!salva) continue
+      const noticiasDoTime = noticias.filter(noticia =>
+        noticiaPertenceAoTime(noticia, time)
+      )
 
-            totalSalvas++
-            noticiaEncontrada = true
-
-            console.log(
-              `📰 ${time.nomePopular} | Fonte: ${noticia.fonte} | ${noticia.titulo}`
-            )
-
-            // Salva as notícias encontradas nesta fonte e depois
-            // segue para o próximo time.
-          } catch (erro) {
-            console.error(
-              `❌ Erro ao salvar notícia de ${time.nomePopular}:`,
-              erro.message
-            )
-          }
+      for (const noticia of noticiasDoTime) {
+        if (urlsProcessadas.has(noticia.url)) {
+          noticiaEncontrada = true
+          noticiaEncontradaNaFonte = true
+          continue
         }
 
-        if (!noticiaEncontrada && tentativa < MAX_TENTATIVAS_POR_FONTE) {
-          await new Promise(resolve =>
-            setTimeout(resolve, INTERVALO_TENTATIVAS_MS)
+        try {
+          const salva = await salvarNoticia(time, noticia)
+          if (!salva) continue
+
+          urlsProcessadas.add(noticia.url)
+          totalSalvas++
+          noticiaEncontrada = true
+          noticiaEncontradaNaFonte = true
+
+          console.log(
+            `📰 ${time.nomePopular} | Fonte: ${noticia.fonte} | ${noticia.titulo}`
+          )
+        } catch (erro) {
+          console.error(
+            `❌ Erro ao salvar notícia de ${time.nomePopular}:`,
+            erro.message
           )
         }
       }
 
-      if (noticiaEncontrada) {
+      if (noticiaEncontradaNaFonte) {
         console.log(
           `✅ ${time.nomePopular}: notícia encontrada na fonte ${fonte.nome}.`
         )
-        break
+      } else {
+        console.log(
+          `↪️ ${time.nomePopular}: nenhuma notícia correspondente em ${fonte.nome}.`
+        )
       }
-
-      console.log(
-        `↪️ ${time.nomePopular}: nenhuma notícia válida em ${fonte.nome}` +
-        ` após ${MAX_TENTATIVAS_POR_FONTE} tentativas; tentando próxima fonte.`
-      )
     }
 
     if (!noticiaEncontrada) {

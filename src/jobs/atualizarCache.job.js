@@ -82,11 +82,11 @@ export function iniciarJobs() {
     }
   }, { timezone: "America/Sao_Paulo" })
 
-  // Tenta recuperar o envio diário até 7h se o processo estiver indisponível às 6h15.
-  cron.schedule("15-59/5 6 * * *", executarDistribuicaoNoticias, {
+  // Reattempta durante a janela; o limite diário evita envios duplicados.
+  cron.schedule("15-59/5 7 * * *", executarDistribuicaoNoticias, {
     timezone: TIMEZONE_NOTICIAS
   })
-  cron.schedule("0 7 * * *", executarDistribuicaoNoticias, {
+  cron.schedule("0-15/5 8 * * *", executarDistribuicaoNoticias, {
     timezone: TIMEZONE_NOTICIAS
   })
   void executarDistribuicaoNoticias()
